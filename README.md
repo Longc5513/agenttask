@@ -6,7 +6,7 @@
 
 ### Bonded Mandate Lifecycle for Autonomous Agent Work on GenLayer
 
-[![GenLayer](https://img.shields.io/badge/GenLayer-StudioNet_61999-6366f1?style=flat-square&logo=ethereum&logoColor=white)](https://explorer-studio.genlayer.com/address/0x33E354284635b4462Eb3e9491923D7EC259a7712)
+[![GenLayer](https://img.shields.io/badge/GenLayer-StudioNet_61999-6366f1?style=flat-square&logo=ethereum&logoColor=white)](https://explorer-studio.genlayer.com/address/0xA9bD68735F000C29854194e5056F40B0f83096E8)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 [![Deploy](https://img.shields.io/badge/Deploy-Vercel-000?style=flat-square&logo=vercel&logoColor=white)](https://agenttask.vercel.app)
 
@@ -14,7 +14,7 @@ A principal posts a mandate with a **GEN bond**. An agent accepts, delivers, and
 
 <br/>
 
-[**🚀 Live App**](https://agenttask.vercel.app) · [**🔍 Explorer**](https://explorer-studio.genlayer.com/address/0x33E354284635b4462Eb3e9491923D7EC259a7712) · [**📄 Contract**](contracts/AgentTask.py)
+[**🚀 Live App**](https://agenttask.vercel.app) · [**🔍 Explorer**](https://explorer-studio.genlayer.com/address/0xA9bD68735F000C29854194e5056F40B0f83096E8) · [**📄 Contract**](contracts/AgentTask.py)
 
 </div>
 
@@ -31,6 +31,8 @@ A principal posts a mandate with a **GEN bond**. An agent accepts, delivers, and
 | **ACTIVE** | Agent | Submits deliverable with immutable proof |
 | **DELIVERED** | Principal | Reviews or challenges with counter-evidence |
 | **CHALLENGED** | Either | AI jury adjudicates via validator consensus |
+| **REVIEW_TIMEOUT** | Anyone | Inactive principal triggers a neutral 50/50 bond release |
+| **RECOVERY_TIMEOUT** | Anyone | Inactive recovery triggers a neutral 50/50 bond release |
 | **RULING_READY** | Either | Settles bond distribution |
 | **SETTLED** | — | Done. Real GEN transferred. |
 
@@ -58,7 +60,7 @@ independently INSIDE the consensus block — no single backend opinion.
 ## Contract
 
 ```
-0x33E354284635b4462Eb3e9491923D7EC259a7712  (StudioNet 61999)
+0xA9bD68735F000C29854194e5056F40B0f83096E8  (StudioNet 61999)
 ```
 
 ### Write (payable)
@@ -72,8 +74,8 @@ lock_partial_band(mid, pct)      accept_mandate(mid)
 submit_deliverable(mid, ...)     challenge_deliverable(mid, ...)
 close_review(mid)                adjudicate(mid)
 settle(mid)                      cancel_mandate(mid)
-expire_mandate(mid)              approve_recovery(mid)
-claim_recovery_timeout(mid)
+expire_mandate(mid)              expire_review(mid)
+approve_recovery(mid)            claim_recovery_timeout(mid)
 ```
 
 ### View
@@ -144,6 +146,7 @@ python -m pytest tests/ -v
 | **genlayer-js SDK** | Official SDK for proper GenLayer transaction serialization |
 | **Equivalence principle** | Validators compare material interpretation, not surface wording |
 | **Bounded recovery** | Both parties can agree to 50/50 split if evidence is unavailable |
+| **Neutral timeouts** | Permissionless timeouts split the bond 50/50; a challenged bond cannot be reclaimed by the principal without adjudication |
 
 ---
 

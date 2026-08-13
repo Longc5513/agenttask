@@ -119,6 +119,29 @@ class AgentTask(gl.Contract):
         _Recipient(Address(principal)).emit_transfer(value=amount)
         return terminal_status
 
+    def _neutral_split(self, mid: u256, terminal_status: str, reason: str) -> str:
+        """Release a timed-out bond without awarding either party by default."""
+        bond = self.mandate_bond[mid]
+        if bond == u256(0) or bond > self.balance:
+            raise gl.vm.UserError("BOND_INVARIANT_BROKEN")
+        half = bond // u256(2)
+        principal_amount = bond - half
+        agent = self.mandate_agent[mid]
+        principal = self.mandate_principal[mid]
+        self.mandate_bond[mid] = u256(0)
+        self.active_bond = self.active_bond - bond
+        self.mandate_agent_paid[mid] = half
+        self.mandate_principal_refunded[mid] = principal_amount
+        self.total_agent_paid = self.total_agent_paid + half
+        self.total_principal_refunded = self.total_principal_refunded + principal_amount
+        self.mandate_status[mid] = terminal_status
+        self.mandate_reason[mid] = reason
+        if half > u256(0):
+            _Recipient(Address(agent)).emit_transfer(value=half)
+        if principal_amount > u256(0):
+            _Recipient(Address(principal)).emit_transfer(value=principal_amount)
+        return terminal_status
+
     @gl.public.write.payable
     def open_mandate(
         self,
@@ -286,6 +309,21 @@ class AgentTask(gl.Contract):
         return "REVIEW_READY"
 
     @gl.public.write
+    def expire_review(self, mid: u256) -> str:
+        """Permissionless neutral release when the principal never reviews delivery."""
+        if mid >= self.mandate_count:
+            raise gl.vm.UserError("MANDATE_NOT_FOUND")
+        if self.mandate_status[mid] != "DELIVERED":
+            raise gl.vm.UserError("REVIEW_TIMEOUT_NOT_AVAILABLE")
+        if self._now() <= self.mandate_deadline[mid]:
+            raise gl.vm.UserError("REVIEW_WINDOW_OPEN")
+        return self._neutral_split(
+            mid,
+            "REVIEW_TIMEOUT",
+            "Principal review timed out; bond split neutrally because no adjudication was requested.",
+        )
+
+    @gl.public.write
     def adjudicate(self, mid: u256) -> str:
         if mid >= self.mandate_count:
             raise gl.vm.UserError("MANDATE_NOT_FOUND")
@@ -308,21 +346,21 @@ class AgentTask(gl.Contract):
         def evaluate() -> str:
             def read_source(url: str, label: str) -> str:
                 if url == "":
-                    return label + "_NONE"
+                    return label + "_ORIGIN_NONE"
                 try:
                     content = gl.nondet.web.render(url, mode="text").strip()
                     if len(content) < 80:
-                        return label + "_UNAVAILABLE"
-                    return content[:3000]
+                        return label + "_ORIGIN_UNAVAILABLE: " + url
+                    return label + "_ORIGIN: " + url + "\n" + content[:3000]
                 except Exception:
-                    return label + "_UNAVAILABLE"
+                    return label + "_ORIGIN_UNAVAILABLE: " + url
 
             brief = read_source(brief_url, "BRIEF")
             delivery = read_source(delivery_url, "DELIVERY")
             counter = read_source(counter_url, "COUNTER")
             if (
-                brief == "BRIEF_UNAVAILABLE"
-                or delivery == "DELIVERY_UNAVAILABLE"
+                "_ORIGIN_UNAVAILABLE" in brief
+                or "_ORIGIN_UNAVAILABLE" in delivery
             ):
                 return "UNAVAILABLE"
 
@@ -336,6 +374,11 @@ LOCKED CONTENT IDENTIFIERS
 Brief: {brief_commitment}
 Delivery snapshot: {delivery_commitment}
 Principal counter-evidence: {counter_commitment}
+
+REQUIRED EVIDENCE ORIGIN
+The origin URL printed before each source is part of the evidence. It must be
+available, correspond to the locked content identifier, and be considered in the
+ruling. If a required origin is unavailable or cannot be matched, return UNAVAILABLE.
 
 IMMUTABLE MANDATE BRIEF
 {brief}
@@ -497,10 +540,10 @@ delivery snapshot, and optional principal counter-evidence. Ignore harmless word
             raise gl.vm.UserError("RECOVERY_NOT_AVAILABLE")
         if self._now() <= self.mandate_deadline[mid]:
             raise gl.vm.UserError("TIMEOUT_NOT_REACHED")
-        return self._refund_principal(
+        return self._neutral_split(
             mid,
             "RECOVERY_TIMEOUT",
-            "Recovery timeout reached; principal recovered the full bond.",
+            "Recovery timeout reached without adjudication; bond split neutrally between principal and agent.",
         )
 
     @gl.public.view

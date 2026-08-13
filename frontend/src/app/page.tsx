@@ -108,6 +108,7 @@ const STATUS_COLORS: Record<string, string> = {
   OFFERED: "#8b5cf6",
   ACTIVE: "#3b82f6",
   DELIVERED: "#f59e0b",
+  REVIEW_TIMEOUT: "#10b981",
   CHALLENGED: "#ef4444",
   REVIEW_READY: "#f59e0b",
   RULING_READY: "#8b5cf6",
@@ -116,6 +117,7 @@ const STATUS_COLORS: Record<string, string> = {
   EXPIRED: "#6b7280",
   EVIDENCE_UNAVAILABLE: "#ef4444",
   RECOVERED: "#10b981",
+  RECOVERY_TIMEOUT: "#10b981",
 };
 
 const DECISION_COLORS: Record<string, string> = {
@@ -348,7 +350,7 @@ export default function Page() {
     if (status === "DRAFT") return "LOCK_BAND";
     if (status === "OFFERED") return "ACCEPT";
     if (status === "ACTIVE") return "DELIVER";
-    if (status === "DELIVERED") return "CHALLENGE_OR_CLOSE";
+    if (status === "DELIVERED") return "CHALLENGE_OR_CLOSE_OR_TIMEOUT";
     if (status === "CHALLENGED" || status === "REVIEW_READY") return "ADJUDICATE";
     if (status === "RULING_READY") return "SETTLE";
     if (status === "EVIDENCE_UNAVAILABLE") return "RECOVERY";
@@ -671,7 +673,7 @@ export default function Page() {
                 </div>
               )}
 
-              {selected && nextAction(selected.status) === "CHALLENGE_OR_CLOSE" && (
+              {selected && nextAction(selected.status) === "CHALLENGE_OR_CLOSE_OR_TIMEOUT" && (
                 <div style={{ display: "grid", gap: "0.6rem" }}>
                   <p style={{ fontSize: "0.75rem", color: "#9ca3af" }}>Challenge if delivery is unsatisfactory, or close review window.</p>
                   <F label="Counter-Evidence URL" v={counterUrl} set={setCounterUrl} ph="https://arweave.net/..." />
@@ -680,6 +682,7 @@ export default function Page() {
                   <div style={{ display: "flex", gap: "0.5rem" }}>
                     <button onClick={() => wr("challenge_deliverable", [parseInt(mandateId), counterUrl, counterCommit, counterNote])} disabled={loading || !account} style={{ ...btn, background: "#ef4444" }}>{loading ? "…" : "Challenge"}</button>
                     <button onClick={() => wr("close_review", [parseInt(mandateId)])} disabled={loading || !account} style={{ ...btn, background: "#10b981" }}>{loading ? "…" : "Close Review"}</button>
+                    <button onClick={() => wr("expire_review", [parseInt(mandateId)])} disabled={loading || !account} style={{ ...btn, background: "#6b7280" }}>{loading ? "…" : "Neutral Timeout"}</button>
                   </div>
                 </div>
               )}

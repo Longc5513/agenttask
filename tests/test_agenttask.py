@@ -37,7 +37,7 @@ class TestConsensus:
 
 class TestDomain:
     def test_lifecycle_statuses(self):
-        for s in ("DRAFT", "OFFERED", "ACTIVE", "DELIVERED", "CHALLENGED", "REVIEW_READY", "RULING_READY", "SETTLED", "CANCELLED", "EXPIRED"):
+        for s in ("DRAFT", "OFFERED", "ACTIVE", "DELIVERED", "CHALLENGED", "REVIEW_READY", "RULING_READY", "SETTLED", "CANCELLED", "EXPIRED", "REVIEW_TIMEOUT", "RECOVERY_TIMEOUT"):
             assert s in code
     def test_decisions(self):
         for d in ("FULFILLED", "PARTIAL", "REJECTED", "UNAVAILABLE"):
@@ -54,6 +54,15 @@ class TestSecurity:
         assert "gl.vm.block_number" not in code
     def test_immutability_enforced(self):
         assert "IMMUTABLE" in code
+
+    def test_timeout_is_neutral(self):
+        assert "return self._neutral_split(" in _fn("expire_review")
+        assert "return self._neutral_split(" in _fn("claim_recovery_timeout")
+        assert "principal recovered the full bond" not in _fn("claim_recovery_timeout")
+
+    def test_validator_prompt_requires_origin(self):
+        assert "REQUIRED EVIDENCE ORIGIN" in code
+        assert "_ORIGIN: " in code
 
 class TestViews:
     def test_get_mandate(self):
